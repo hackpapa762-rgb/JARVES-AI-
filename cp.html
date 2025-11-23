@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Chat Assistant</title>
+    <meta name="description" content="A professional AI Chatbot capable of text and image analysis.">
+    <meta name="theme-color" content="#111827">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Markdown Parser -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827; /* Gray 900 */
+            color: #ffffff;
+            height: 100dvh; /* Dynamic Viewport Height for mobile browsers */
+            overflow: hidden;
+        }
+
+        /* Custom Scrollbar */
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Typing Indicator Animation */
+        .typing-dot {
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* Message Bubble Styling */
+        .msg-content h1 { font-size: 1.5em; font-weight: bold; margin-bottom: 0.5em; }
+        .msg-content h2 { font-size: 1.3em; font-weight: bold; margin-bottom: 0.5em; }
+        .msg-content h3 { font-size: 1.1em; font-weight: bold; margin-bottom: 0.5em; }
+        .msg-content p { margin-bottom: 0.5em; line-height: 1.6; }
+        .msg-content ul { list-style-type: disc; margin-left: 1.5em; margin-bottom: 0.5em; }
+        .msg-content ol { list-style-type: decimal; margin-left: 1.5em; margin-bottom: 0.5em; }
+        .msg-content pre { background: #1f2937; padding: 10px; border-radius: 8px; overflow-x: auto; margin-bottom: 0.5em; }
+        .msg-content code { font-family: monospace; background: rgba(255,255,255,0.1); padding: 2px 4px; border-radius: 4px; }
+        .msg-content a { color: #60a5fa; text-decoration: underline; }
+
+        /* Fade In Animation */
+        .fade-in-up {
+            animation: fadeInUp 0.3s ease-out forwards;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="flex flex-col h-full">
+
+    <!-- Header -->
+    <header class="flex-none bg-gray-800 border-b border-gray-700 p-4 shadow-md z-10 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-500 to-purple-600 flex items-center justify-center shadow-lg">
+                <i class="fa-solid fa-robot text-white"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg leading-tight">AI Assistant</h1>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                    <span class="text-xs text-gray-400">Online</span>
+                </div>
+            </div>
+        </div>
+        <!-- Optional: Clear Chat Button -->
+        <button onclick="clearChat()" class="text-gray-400 hover:text-white transition">
+            <i class="fa-solid fa-trash"></i>
+        </button>
+    </header>
+
+    <!-- Chat Container -->
+    <main id="chat-container" class="flex-grow overflow-y-auto p-4 space-y-4 scrollbar-hide scroll-smooth">
+        <!-- Messages will be injected here -->
+    </main>
+
+    <!-- Image Preview Area (Hidden by default) -->
+    <div id="image-preview-container" class="hidden flex-none px-4 pt-2 bg-gray-900">
+        <div class="relative inline-block">
+            <img id="image-preview" src="" alt="Preview" class="h-20 w-auto rounded-lg border border-gray-600 object-cover">
+            <button onclick="removeImage()" class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center shadow-md hover:bg-red-600">
+                <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Input Area -->
+    <footer class="flex-none p-4 bg-gray-800 border-t border-gray-700 z-10">
+        <form id="chat-form" class="flex items-end gap-2 max-w-4xl mx-auto relative" onsubmit="handleFormSubmit(event)">
+            
+            <!-- File Upload Button -->
+            <input type="file" id="file-input" accept="image/*" class="hidden" onchange="handleImageUpload(this)">
+            <button type="button" onclick="document.getElementById('file-input').click()" class="flex-none p-3 text-gray-400 hover:text-blue-400 transition rounded-full hover:bg-gray-700" title="Upload Image">
+                <i class="fa-solid fa-image text-xl"></i>
+            </button>
+
+            <!-- Text Input -->
+            <div class="flex-grow relative">
+                <textarea 
+                    id="user-input" 
+                    rows="1" 
+                    placeholder="Message AI..." 
+                    class="w-full bg-gray-700 text-white rounded-2xl py-3 px-4 pr-10 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-hidden max-h-32"
+                    oninput="autoResize(this)"
+                    onkeydown="handleEnter(event)"
+                ></textarea>
+            </div>
+
+            <!-- Send Button -->
+            <button type="submit" id="send-btn" class="flex-none w-12 h-12 bg-blue-600 hover:bg-blue-500 text-white rounded-full flex items-center justify-center shadow-lg transition transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="fa-solid fa-paper-plane"></i>
+            </button>
+        </form>
+        <div class="text-center mt-2">
+            <p class="text-[10px] text-gray-500">AI may display inaccurate info.</p>
+        </div>
+    </footer>
+
+    <script>
+        // --- Configuration ---
+        // In this specific environment, the API key is injected by the system.
+        // If you take this file locally, paste your Gemini API key below:
+        const apiKey = ""; 
+        
+        const chatContainer = document.getElementById('chat-container');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const fileInput = document.getElementById('file-input');
+
+        // State Management
+        let chatHistory = []; // Context window
+        let currentBase64Image = null;
+        let isGenerating = false;
+
+        // --- Initialization ---
+        window.onload = () => {
+            // 2. Initial Welcome Message (Updated)
+            addMessage('bot', `Hello! 👋 How can I help you today?`);
+            userInput.focus();
+        };
+
+        // --- Event Handlers ---
+
+        function handleEnter(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault(); // Prevent newline
+                handleFormSubmit(e);
+            }
+        }
+
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = textarea.scrollHeight + 'px';
+        }
+
+        function handleImageUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                showToast('Please upload an image file.', 'error');
+                return;
+            }
+
+            // 5MB Limit Check (optional, good for performance)
+            if (file.size > 5 * 1024 * 1024) {
+                showToast('Image too large. Max 5MB.', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                currentBase64Image = e.target.result; // Full data string
+                imagePreview.src = currentBase64Image;
+                imagePreviewContainer.classList.remove('hidden');
+                userInput.focus();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeImage() {
+            currentBase64Image = null;
+            fileInput.value = '';
+            imagePreview.src = '';
+            imagePreviewContainer.classList.add('hidden');
+        }
+
+        async function handleFormSubmit(e) {
+            if (e) e.preventDefault();
+            if (isGenerating) return;
+
+            const text = userInput.value.trim();
+            
+            // Validation: Need text OR image
+            if (!text && !currentBase64Image) return;
+
+            // UI Updates
+            const userText = text; // Store specifically for display
+            const userImage = currentBase64Image; // Store snapshot of image
+            
+            // Reset Input UI immediately
+            userInput.value = '';
+            userInput.style.height = 'auto';
+            removeImage(); // Remove preview, logic clears variable
+            
+            // 1. Display User Message
+            addMessage('user', userText, userImage);
+
+            // 3. Chatbot Behavior - Special Rule
+            if (text.toLowerCase().includes('who made you') || text.toLowerCase().includes('who created you')) {
+                // Simulate network delay for realism
+                showTypingIndicator();
+                setTimeout(() => {
+                    removeTypingIndicator();
+                    streamResponse("I’m made by Satya from Build With Mobile channel in the best way.");
+                }, 1000);
+                return;
+            }
+
+            // API Call
+            showTypingIndicator();
+            isGenerating = true;
+            sendBtn.disabled = true;
+
+            try {
+                const responseText = await fetchGeminiResponse(text, userImage);
+                removeTypingIndicator();
+                await streamResponse(responseText);
+            } catch (error) {
+                console.error(error);
+                removeTypingIndicator();
+                addMessage('error', "Sorry, I encountered an error connecting to the server.");
+            } finally {
+                isGenerating = false;
+                sendBtn.disabled = false;
+                userInput.focus();
+            }
+        }
+
+        // --- Core Logic: Gemini API ---
+
+        async function fetchGeminiResponse(prompt, base64Image) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            // Construct Content Part
+            const parts = [];
+            if (prompt) parts.push({ text: prompt });
+            
+            // Handle Image (Strip prefix for API)
+            if (base64Image) {
+                const base64Data = base64Image.split(',')[1];
+                const mimeType = base64Image.split(';')[0].split(':')[1];
+                parts.push({
+                    inline_data: {
+                        mime_type: mimeType,
+                        data: base64Data
+                    }
+                });
+            }
+
+            // Construct Request Body with History
+            // Note: We only send previous TEXT context to save bandwidth/complexity with images in history for this simple example
+            // Ideally, you manage a session on backend.
+            const contents = chatHistory.map(msg => ({
+                role: msg.role === 'user' ? 'user' : 'model',
+                parts: [{ text: msg.text }]
+            }));
+
+            // Add current message
+            contents.push({ role: 'user', parts: parts });
+
+            const payload = {
+                contents: contents,
+                generationConfig: {
+                    temperature: 0.7,
+                    maxOutputTokens: 2048,
+                }
+            };
+
+            // 4. Retry Logic (Simple Exponential Backoff)
+            let retries = 0;
+            const maxRetries = 3;
+            
+            while (retries < maxRetries) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                    
+                    const data = await response.json();
+                    const resultText = data.candidates[0].content.parts[0].text;
+                    
+                    // Save context (text only)
+                    if (prompt) chatHistory.push({ role: 'user', text: prompt });
+                    chatHistory.push({ role: 'model', text: resultText });
+
+                    // Limit history to last 10 turns to prevent large payloads
+                    if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
+
+                    return resultText;
+
+                } catch (err) {
+                    retries++;
+                    if (retries === maxRetries) throw err;
+                    await new Promise(r => setTimeout(r, 1000 * retries)); // Wait 1s, 2s, 3s
+                }
+            }
+        }
+
+        // --- UI Helpers ---
+
+        function addMessage(role, text, imageSrc = null) {
+            const div = document.createElement('div');
+            div.className = `flex w-full fade-in-up ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+
+            const isBot = role === 'bot' || role === 'model';
+            const isUser = role === 'user';
+            const isError = role === 'error';
+
+            let bubbleClasses = "";
+            if (isUser) bubbleClasses = "bg-blue-600 text-white rounded-br-none";
+            else if (isError) bubbleClasses = "bg-red-900/50 text-red-200 border border-red-700";
+            else bubbleClasses = "bg-gray-700 text-gray-100 rounded-bl-none";
+
+            // Avatar logic
+            const avatar = isUser 
+                ? `<div class="w-8 h-8 rounded-full bg-gray-600 flex-none flex items-center justify-center ml-2 order-2"><i class="fa-solid fa-user text-xs"></i></div>`
+                : `<div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex-none flex items-center justify-center mr-2 order-1"><i class="fa-solid fa-robot text-xs text-white"></i></div>`;
+
+            // Image HTML
+            const imageHtml = imageSrc 
+                ? `<div class="mb-2"><img src="${imageSrc}" class="rounded-lg max-h-64 w-auto object-cover border border-white/20"></div>` 
+                : '';
+
+            // Content
+            // For user, we display plain text. For bot, we usually render Markdown (handled in streamResponse or here)
+            // If it's a simple static message (like Welcome or User msg), render immediately.
+            const contentHtml = marked.parse(text);
+
+            div.innerHTML = `
+                ${!isUser ? avatar : ''}
+                <div class="max-w-[85%] md:max-w-[75%] order-2">
+                    <div class="p-3 rounded-2xl shadow-md text-sm md:text-base ${bubbleClasses} msg-content">
+                        ${imageHtml}
+                        <div>${role === 'user' ? text.replace(/\n/g, '<br>') : contentHtml}</div>
+                    </div>
+                    <div class="text-[10px] text-gray-500 mt-1 ${isUser ? 'text-right mr-1' : 'ml-1'}">
+                        ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </div>
+                </div>
+                ${isUser ? avatar : ''}
+            `;
+
+            chatContainer.appendChild(div);
+            scrollToBottom();
+            return div; // Return div in case we need to modify it (not used here but good practice)
+        }
+
+        // Typing Indicator
+        function showTypingIndicator() {
+            const div = document.createElement('div');
+            div.id = 'typing-indicator';
+            div.className = 'flex w-full justify-start fade-in-up';
+            div.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex-none flex items-center justify-center mr-2">
+                    <i class="fa-solid fa-robot text-xs text-white"></i>
+                </div>
+                <div class="bg-gray-700 p-4 rounded-2xl rounded-bl-none shadow-md flex items-center gap-1 h-10">
+                    <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                </div>
+            `;
+            chatContainer.appendChild(div);
+            scrollToBottom();
+        }
+
+        function removeTypingIndicator() {
+            const indicator = document.getElementById('typing-indicator');
+            if (indicator) indicator.remove();
+        }
+
+        // 6. Streaming Effect Simulation
+        // Since we fetch the full response first, we visually "stream" it to the UI
+        function streamResponse(fullText) {
+            return new Promise((resolve) => {
+                // Create message container
+                const div = document.createElement('div');
+                div.className = 'flex w-full justify-start fade-in-up mb-4';
+                
+                const avatar = `<div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex-none flex items-center justify-center mr-2"><i class="fa-solid fa-robot text-xs text-white"></i></div>`;
+                
+                div.innerHTML = `
+                    ${avatar}
+                    <div class="max-w-[85%] md:max-w-[75%]">
+                        <div class="p-3 rounded-2xl rounded-bl-none shadow-md text-sm md:text-base bg-gray-700 text-gray-100 msg-content" id="streaming-content-${Date.now()}">
+                            <!-- Text injected here -->
+                        </div>
+                        <div class="text-[10px] text-gray-500 mt-1 ml-1">
+                            ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                    </div>
+                `;
+                
+                chatContainer.appendChild(div);
+                const contentDiv = div.querySelector('.msg-content');
+                
+                // Chunk logic for smoother rendering of markdown
+                // Instead of char by char (which breaks HTML tags), we'll parse MD then reveal or chunk words
+                // Simple approach: Split by spaces, append, re-render MD
+                
+                const words = fullText.split(/(\s+)/); // Split keeping delimiters
+                let currentText = "";
+                let index = 0;
+                
+                const interval = setInterval(() => {
+                    if (index < words.length) {
+                        currentText += words[index];
+                        // Re-parsing markdown on every word is expensive but ensures correct formatting during typing
+                        // For very long text, this might lag, but for chat it's okay. 
+                        // Optimization: Only parse properly at end, plain text during
